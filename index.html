@@ -773,7 +773,10 @@ function showDiceRoll({sides,results,modifier=0,total,label="Tirada",critical=fa
   const res=h("div",{class:"dice-overlay-result"});const formula=diceFormula(sides,results.length,modifier);
   res.appendChild(h("div",{class:"dice-overlay-equation",text:formula+"  ·  "+results.join(" + ")+(modifier?(modifier>0?" + "+modifier:" − "+Math.abs(modifier)):"")}));
   res.appendChild(h("div",{class:"dice-overlay-total",text:String(total)}));if(critical)res.appendChild(h("div",{class:"dice-overlay-critical",text:"✦ ¡CRÍTICO! ✦"}));card.appendChild(res);ov.appendChild(card);document.body.appendChild(ov);
-  requestAnimationFrame(()=>{ov.classList.add("visible");if(!window.THREE)cargarThree();if(diceCanUse3D()){try{diceOverlay3dCleanup=mountThreeDiceStage(stage,{sides,results})}catch{populateFallbackDiceStage(stage,sides,results)}}else populateFallbackDiceStage(stage,sides,results)});
+  requestAnimationFrame(()=>{ov.classList.add("visible");
+    const montar=()=>{if(!ov.isConnected)return;if(diceCanUse3D()){try{diceOverlay3dCleanup=mountThreeDiceStage(stage,{sides,results})}catch{populateFallbackDiceStage(stage,sides,results)}}else populateFallbackDiceStage(stage,sides,results)};
+    /* Si three.js aún no termina de cargar, espera un momento antes de usar los dados planos. */
+    if(window.THREE)montar();else Promise.race([cargarThree(),new Promise(r=>setTimeout(r,1500))]).then(montar)});
   diceOverlayTimer=setTimeout(closeDiceOverlay,(dur||120)+1850);
 }
 function performDiceRoll(sides,count=1,modifier=0,label="Tirada libre"){
@@ -1478,7 +1481,9 @@ function render(){
   requestAnimationFrame(()=>{if(_scrollTopNext){window.scrollTo(0,0);_scrollTopNext=false}else window.scrollTo(0,_sy)});
 }
 let _threeP=null;
-function cargarThree(){if(window.THREE)return Promise.resolve(true);if(!_threeP)_threeP=new Promise(r=>{const sc=document.createElement("script");sc.src="three.min.js";sc.async=true;sc.onload=()=>r(true);sc.onerror=()=>{_threeP=null;r(false)};document.head.appendChild(sc)});return _threeP}
+/* three.js: primero la copia local; si falta o falla, la del CDN. */
+const THREE_SRC=["three.min.js","https://unpkg.com/three@0.160.0/build/three.min.js","https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"];
+function cargarThree(){if(window.THREE)return Promise.resolve(true);if(!_threeP)_threeP=new Promise(r=>{const intentar=i=>{if(i>=THREE_SRC.length){_threeP=null;r(false);return}const sc=document.createElement("script");sc.src=THREE_SRC[i];sc.async=true;sc.onload=()=>r(!!window.THREE);sc.onerror=()=>{sc.remove();intentar(i+1)};document.head.appendChild(sc)};intentar(0)});return _threeP}
 load();render();cargarDatos();
 (window.requestIdleCallback||(f=>setTimeout(f,1500)))(()=>cargarThree());
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}

@@ -289,7 +289,8 @@ const STATUS_EFFECTS=["Agarrado","Amarrado","Asustado","Aturdido","Cegado","Derr
 const RESISTANCES=["Fuego","Hielo","Eléctrico","Arcano","Sombra","Radiante","Astral","Veneno","Ácido"];
 const DOTES_LEVELS=["Defecto","Nivel 4","Nivel 8","Nivel 12","Nivel 16","Nivel 20"];
 const TABS=[{key:"general",label:"General",icon:"persona"},{key:"combate",label:"Combate",icon:"escudo"},{key:"habilidades",label:"Habilid.",icon:"libro"},{key:"equipo",label:"Equipo",icon:"bolsa"},{key:"tecnicas",label:"Técnicas",icon:"destello"},{key:"dados",label:"Dados",icon:"dado"},{key:"estado",label:"Estado",icon:"craneo"},{key:"iniciativa",label:"Iniciativa",icon:"rayo"},{key:"notas",label:"Notas",icon:"pluma"}];
-const rd=n=>Math.round(n);
+/* Redondeo de divisiones de atributo: desde .5 sube (35/10 = 4), por debajo baja (34/10 = 3). */
+const rd=n=>Math.floor(n+0.5+1e-9);
 const AGE_DATA={Joven:{atr:260,pn1:17,pnPer:7},Adulto:{atr:310,pn1:15,pnPer:5},Anciano:{atr:310,pn1:15,pnPer:5}};
 const clampNiv=n=>Math.max(1,Math.min(20,parseInt(n)||1));
 function atrExtra(niv){let e=0;for(let L=2;L<=niv;L++)e+=(L%2===0?10:5);return e}
@@ -1164,7 +1165,7 @@ function elegidasDe(ch){const out=[];(ch.elegidas||[]).forEach(id=>{const e=entD
 function estaElegida(ch,e){return elegidasDe(ch).includes(e)}
 /* Convierte ids viejos (tipo|nombre) al formato con clase/escuela una sola vez, al cargar datos. */
 function migrarElegidas(){if(!DATOS)return;let cambio=false;characters.forEach(c=>{if(!Array.isArray(c.elegidas))return;const nv=[];let esc=[];try{esc=escuelasAcceso({...emptyChar(),...c}).map(x=>x.escuela)}catch{}
-    c.elegidas.forEach(id=>{let nid=id;const [t,n,g]=String(id).split("|");if(g===undefined){const cand=DATOS.entradas.filter(x=>x.tipo===t&&x.nombre===n);const e=cand.find(x=>x.clase&&(x.clase===c.clase||x.clase===c.mcClase))||cand.find(x=>x.escuela&&esc.includes(x.escuela))||cand[0];if(e)nid=entId(e)}if(nid!==id)cambio=true;if(!nv.includes(nid))nv.push(nid)});c.elegidas=nv});if(cambio){_calcCache=null;persistir()}}
+    c.elegidas.forEach(id=>{let nid=id;const [t,n,g]=String(id).split("|");if(g===undefined){const cand=DATOS.entradas.filter(x=>x.tipo===t&&x.nombre===n);const e=cand.find(x=>x.clase&&(x.clase===c.clase||x.clase===c.mcClase))||cand.find(x=>x.escuela&&esc.includes(x.escuela))||cand[0];if(e)nid=entId(e);else{const k=Object.keys(DATOS.renombres||{}).find(k=>k.startsWith(t+"|"+n+"|"));if(k)nid=k}}if(DATOS.renombres&&DATOS.renombres[nid])nid=DATOS.renombres[nid];if(nid!==id)cambio=true;if(!nv.includes(nid))nv.push(nid)});c.elegidas=nv});if(cambio){_calcCache=null;persistir()}}
 function togglePick(ch,ent){
   const id=entId(ent),ya=estaElegida(ch,ent);
   ss(c=>({...c,elegidas:ya?(c.elegidas||[]).filter(x=>entDe(x)!==ent):[...(c.elegidas||[]),id]}));render();

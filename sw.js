@@ -1,4 +1,4 @@
-const CACHE = "gaethar-v478";
+const CACHE = "gaethar-v480";
 const CORE = ["./", "./index.html", "./manifest.json", "./datos.json", "./icon-192.png", "./icon-512.png", "./three.min.js"];
 
 self.addEventListener("install", e => {

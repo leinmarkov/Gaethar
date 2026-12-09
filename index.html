@@ -312,7 +312,7 @@ mods:{pvMod:0,amMod:0,iniMod:0,pCritMod:0,dCritMod:0,percPasMod:0,invPasMod:0,pe
 atkMods:{manoDerecha:0,manoIzquierda:0,armaSecundaria:0,preparadoArmaPrincipal:0,preparadoArmaSecundaria:0},
 skills:Object.fromEntries(SKILLS.map(s=>[s.name,{nivel:"sinPracticar",valor:10}])),
 competencias:Array.from({length:20},()=>({nombre:"",valor:""})),
-equipo:{armaduraPrincipal:"",faldon:"",casco:"",guantes:"",botas:"",capa:"",anillo1:"",anillo2:"",manoDerecha:"",manoIzquierda:"",armaSecundaria:"",preparadoArmaPrincipal:"",preparadoArmaSecundaria:""},
+equipo:{armaduraPrincipal:"",faldon:"",casco:"",guantes:"",botas:"",capa:"",anillo1:"",anillo2:"",accesorio:"",manoDerecha:"",manoIzquierda:"",armaSecundaria:"",preparadoArmaPrincipal:"",preparadoArmaSecundaria:""},
 armasComp:{manoDerecha:{nivel:"sinPracticar",valor:10},manoIzquierda:{nivel:"sinPracticar",valor:10},armaSecundaria:{nivel:"sinPracticar",valor:10},preparadoArmaPrincipal:{nivel:"sinPracticar",valor:10},preparadoArmaSecundaria:{nivel:"sinPracticar",valor:10}},
 atkMode:{manoDerecha:"mele",manoIzquierda:"mele",armaSecundaria:"mele",preparadoArmaPrincipal:"mele",preparadoArmaSecundaria:"mele"},
 escudo:"No",
@@ -1157,7 +1157,7 @@ function renderEquipo(){
   armor.appendChild(h("div",{class:"panel-heading"},[h("div",{},[h("div",{class:"panel-title",text:"Armadura y accesorios"})]),h("span",{html:ico("escudo",18),style:{color:"var(--gold)",opacity:".8"}})]));
   const slots=h("div",{class:"equip-slot-grid"});
   const addSlot=(label,key,featured=false)=>{const d=h("div",{class:"equip-slot"+(featured?" featured":"")});d.appendChild(h("div",{class:"equip-slot-label",text:label}));d.appendChild(mi(()=>ch.equipo[key]||"",v=>ss(c=>({...c,equipo:{...c.equipo,[key]:v}})),{shrink:true,placeholder:"— vacío —"}));slots.appendChild(d)};
-  addSlot("Armadura principal","armaduraPrincipal",true);addSlot("Casco","casco");addSlot("Capa","capa");addSlot("Guantes","guantes");addSlot("Botas","botas");addSlot("Faldón","faldon");addSlot("Anillo 1","anillo1");addSlot("Anillo 2","anillo2");armor.appendChild(slots);layout.appendChild(armor);
+  addSlot("Armadura principal","armaduraPrincipal",true);addSlot("Casco","casco");addSlot("Capa","capa");addSlot("Guantes","guantes");addSlot("Botas","botas");addSlot("Faldón","faldon");addSlot("Anillo 1","anillo1");addSlot("Anillo 2","anillo2");addSlot("Accesorio","accesorio");armor.appendChild(slots);layout.appendChild(armor);
 
   const weapons=h("section",{class:"section-panel"});
   weapons.appendChild(h("div",{class:"panel-heading"},[h("div",{},[h("div",{class:"panel-title",text:"Armas"})]),h("span",{html:ico("espada",18),style:{color:"var(--gold)",opacity:".8"}})]));

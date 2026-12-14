@@ -437,11 +437,12 @@ const totalBonos=ch=>ATRKEYS.reduce((s,k)=>s+(bonosAuto(ch)[k]||0),0);
 const bonoAM=ch=>bonosAuto(ch).AM||0;
 
 /* Descuento de PN: técnica de especialización que abarata hechizos de tu escuela principal. */
+const mcDaDisciplina=clase=>clase==="Mago";
 /* Todas las escuelas a las que el personaje tiene acceso, sumando clase principal y multiclase. */
 function escuelasAcceso(ch){
   if(!DATOS)return [];
   const out=[],add=(e,f)=>{if(e&&!out.some(x=>x.escuela===e))out.push({escuela:e,fuente:f})};
-  const agregarContexto=(clase,subclase,especializacion,escPrincipal,escComplementaria,prefijo)=>{
+  const agregarContexto=(clase,subclase,especializacion,escPrincipal,escComplementaria,prefijo,esMc)=>{
     if(!clase)return;
     const base=DATOS.escuelaBase?.[clase];
     if(base&&base!=="__disciplina__")add(base,prefijo);
@@ -465,7 +466,7 @@ function escuelasAcceso(ch){
   };
 
   agregarContexto(ch.clase,ch.subclase,ch.especializacion,ch.escuelaPrincipal,ch.escuelaComplementaria,"Clase principal");
-  agregarContexto(ch.mcClase,ch.mcSubclase,ch.mcEspecializacion,ch.mcEscuelaPrincipal,ch.mcEscuelaComplementaria,"Multiclase");
+  agregarContexto(ch.mcClase,"",mcDaDisciplina(ch.mcClase)?ch.mcEspecializacion:"",ch.mcEscuelaPrincipal,ch.mcEscuelaComplementaria,"Multiclase",true);
 
   // Técnicas elegidas que otorgan acceso (p.ej. Hechicero Innato) aplican al personaje completo.
   (ch.elegidas||[]).forEach(id=>(DATOS.accesoTecnica?.[entBase(id)]||[]).forEach(e=>add(e,id.split("|")[1])));
@@ -589,6 +590,9 @@ function gc(){
     const base=clampNiv(ch.nivel),maxMc=Math.max(0,Math.min(10,20-base));
     if(maxMc<1){ch.mcClase="";ch.mcNivel=0;ch.mcSubclase="";ch.mcEspecializacion="";ch.mcEscuelaPrincipal="";ch.mcEscuelaComplementaria="";}
     else ch.mcNivel=Math.max(1,Math.min(maxMc,parseInt(ch.mcNivel)||1));
+    /* Manual 14/12: la multiclase no da Subclase ni Especialización; solo el Mago recibe una Disciplina Mágica. */
+    ch.mcSubclase="";
+    if(!mcDaDisciplina(ch.mcClase)){ch.mcEspecializacion="";ch.mcEscuelaPrincipal="";ch.mcEscuelaComplementaria="";}
   }else{ch.mcNivel=0;ch.mcSubclase="";ch.mcEspecializacion="";ch.mcEscuelaPrincipal="";ch.mcEscuelaComplementaria="";}
   return ch;
 }
@@ -960,8 +964,7 @@ function renderGeneral(){
       const maxNv=Math.max(1,maxNivelMulticlase(ch));
       mf.appendChild(mcf("Nivel de multiclase",msel(()=>String(ch.mcNivel||1),v=>{ss(c=>({...c,mcNivel:Math.max(1,Math.min(maxNivelMulticlase(c),parseInt(v)||1))}));render()},Array.from({length:maxNv},(_,i)=>({value:String(i+1),label:"Nv "+(i+1)})))));
       const mc=dGet("clases",ch.mcClase);
-      if(mc?.subclases?.length)mf.appendChild(mcf("Subclase",msel(()=>ch.mcSubclase||"",v=>{ss(c=>({...c,mcSubclase:v}));render()},[{value:"",label:"— elegir —"}].concat(mc.subclases.map(x=>({value:x,label:x}))))));
-      if(mc?.especializacion)mf.appendChild(mcf(mc.especializacion.etiqueta,msel(()=>ch.mcEspecializacion||"",v=>{ss(c=>({...c,mcEspecializacion:v,mcEscuelaPrincipal:"",mcEscuelaComplementaria:""}));render()},[{value:"",label:"— elegir —"}].concat(mc.especializacion.opciones.map(x=>({value:x,label:x}))))));
+      if(mcDaDisciplina(ch.mcClase)&&mc?.especializacion)mf.appendChild(mcf(mc.especializacion.etiqueta,msel(()=>ch.mcEspecializacion||"",v=>{ss(c=>({...c,mcEspecializacion:v,mcEscuelaPrincipal:"",mcEscuelaComplementaria:""}));render()},[{value:"",label:"— elegir —"}].concat(mc.especializacion.opciones.map(x=>({value:x,label:x}))))));
       const mcMag=mc?.especializacion?.magias?.[ch.mcEspecializacion];
       if(mcMag?.Principal?.eligeUna)mf.appendChild(mcf("Magia Principal",msel(()=>ch.mcEscuelaPrincipal||"",v=>{ss(c=>({...c,mcEscuelaPrincipal:v}));render()},[{value:"",label:"— elegir —"}].concat(mcMag.Principal.escuelas.map(x=>({value:x,label:x}))))));
       if(mcMag?.Complementaria?.eligeUna)mf.appendChild(mcf("Magia Complementaria",msel(()=>ch.mcEscuelaComplementaria||"",v=>{ss(c=>({...c,mcEscuelaComplementaria:v}));render()},[{value:"",label:"— elegir —"}].concat(mcMag.Complementaria.escuelas.map(x=>({value:x,label:x}))))));
@@ -1297,7 +1300,7 @@ function entradasDisponibles(ch,tipo){
   if(tipo==="tecnica"){
     return todo.filter(e=>{
       if(e.clase===ch.clase)return !e.subclase||e.subclase===ch.subclase;
-      if(ch.mcClase&&e.clase===ch.mcClase)return !e.subclase||e.subclase===ch.mcSubclase;
+      if(ch.mcClase&&e.clase===ch.mcClase)return !e.subclase;
       return false;
     });
   }
@@ -1358,7 +1361,7 @@ function pickerSeccion(ch,tipo,titulo){
   cab.appendChild(h("button",{class:"btn-ghost",html:ico(pickOpen[clave]?"chev":"destello",13)+(pickOpen[clave]?" cerrar":" elegir"),onclick:()=>{pickOpen[clave]=!pickOpen[clave];render()}}));
   f.appendChild(cab);
   if(!pickOpen[clave])return f;
-  if(!lista.length){f.appendChild(h("div",{class:"empty-state",text:tipo==="tecnica"?"Elige tu clase y, si usas multiclase, sus subclases para ver las técnicas disponibles, o activa «todo».":"Elige tu acceso mágico para ver hechizos, o activa «todo»."}));return f;}
+  if(!lista.length){f.appendChild(h("div",{class:"empty-state",text:tipo==="tecnica"?"Elige tu clase (y tu subclase) para ver las técnicas disponibles, o activa «todo».":"Elige tu acceso mágico para ver hechizos, o activa «todo»."}));return f;}
   const cont=h("div");let grupoPrev=null,tierPrev=null,grid=null;
   lista.forEach(e=>{
     const grupo=(e.clase||e.escuela||"")+(e.subclase?" · "+e.subclase:"");

@@ -93,6 +93,24 @@ textarea{width:100%;font-size:14px;padding:12px;resize:vertical;line-height:1.6}
 .sb-sub{font-size:11px;color:#746a5a;margin-top:5px;line-height:1.25}
 .atk-row{display:flex;align-items:center;gap:8px;padding:10px 11px;background:linear-gradient(165deg,rgba(39,30,18,.94),rgba(24,18,11,.96));border:1px solid var(--border);border-radius:9px;margin-bottom:7px;flex-wrap:wrap;box-shadow:var(--shadowSoft)}
 .atk-row:hover{border-color:rgba(203,169,79,.28)}
+.atkc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-bottom:6px}
+.atkc-chips{flex-wrap:wrap;margin-bottom:8px}
+.atkc-res{margin-top:10px;padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:linear-gradient(165deg,rgba(39,30,18,.94),rgba(24,18,11,.96))}
+.atkc-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.atkc-total{font-family:var(--fd);font-size:30px;font-weight:700;line-height:1.1}
+.atkc-btn{width:auto;padding:10px 16px;margin:0}
+.atkc-nec{font-size:13px;color:var(--textBright);margin-top:6px}
+.atkc-roll{font-family:var(--fd);font-size:13px;margin-top:4px;min-height:0}
+.atkc-des{white-space:pre-line;font-size:11.5px;color:var(--textDim);margin-top:8px;border-top:1px solid var(--border);padding-top:7px;line-height:1.6}
+.atkc-acc{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.atkc-list{display:grid;gap:6px}
+.atkc-enemy{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;background:rgba(255,255,255,.02)}
+.atkc-enemy.active{border-color:var(--goldDim);background:rgba(203,169,79,.08)}
+.atkc-enemy-n{flex:1;min-width:0;font-size:13px;color:var(--textBright)}
+.atkc-enemy-s{font-size:11px;color:var(--textDim)}
+.atkc-enemy-v{font-family:var(--fd);font-size:15px;font-weight:700;white-space:nowrap}
+.atkc-x{background:none;border:none;color:var(--textDim);font-size:18px;cursor:pointer;padding:0 4px}
+.atkc-borrar{margin-top:8px}
 .atk-result{font-size:19px;font-family:var(--fd);font-weight:700;min-width:42px;text-align:center}
 .mod-row{display:flex;align-items:center;gap:7px;margin-bottom:5px;padding:4px 0}.mod-label{font-size:11px;color:var(--textDim);min-width:80px}
 
@@ -835,6 +853,18 @@ function calcular(ch=gc()){
 
 function updCri(id,changes){fuDM(ch=>{const t=ch.initTracker||{criaturas:[],ronda:1};return{...ch,initTracker:{...t,criaturas:t.criaturas.map(c=>c.id===id?{...c,...changes}:c).sort((a,b)=>b.iniAct-a.iniAct)}}})}
 function updCriSilent(id,changes){const t=dm.initTracker||{criaturas:[],ronda:1};dm={...dm,initTracker:{...t,criaturas:t.criaturas.map(c=>c.id===id?{...c,...changes}:c)}};saveDM()}
+const ATKC_COMP=[{value:"10",label:"Sin practicar"},{value:"0",label:"Practicada"},{value:"-10",label:"Entrenada"},{value:"-20",label:"Experto"}];
+const ATKC_CIRC=[["flanqueo","Flanqueo",-10],["arco","Arco trasero",-10],["elevada","Posición elevada",-10],["cobP","Cobertura parcial",10],["cob34","Cobertura 3/4",20],["tenue","Luz tenue",10,"distancia"]];
+function atkDesglose(ch,slot,o){const ca=ch.calcAtk||{},c=calc(),mode=ch.atkMode?.[slot]||"mele",P=[];
+  P.push(["Competencia del arma",parseInt(ch.armasComp?.[slot]?.valor)||0]);
+  P.push([mode==="mele"?"Tu AGI/10":"Tu AGI/5",-(mode==="mele"?c.bCM:c.bCD)]);
+  const am=parseInt(ch.atkMods?.[slot])||0;if(am)P.push(["Modificador del arma",am]);
+  if(o){P.push(["Defensa"+(o.nombre?" de "+o.nombre:""),parseInt(o.defensa)||0]);if(mode==="mele"){const ec=parseInt(o.comp)||0;if(ec)P.push(["Competencia del enemigo",-ec])}}
+  ATKC_CIRC.forEach(([k,l,v,solo])=>{if(ca.circ?.[k]&&(!solo||solo===mode))P.push([l,v])});
+  const fr=Math.floor((parseFloat(ca.fueraRango)||0)/3);if(mode==="distancia"&&fr>0)P.push(["Fuera de rango ("+fr*3+" m)",fr*3]);
+  const ot=parseInt(String(ca.otro||"").replace("−","-"))||0;if(ot)P.push(["Otros",ot]);
+  const total=P.reduce((s,p)=>s+p[1],0),attr=parseInt(ch.attrsActual?.[mode==="mele"?"CM":"CD"])||0;
+  return{P,total,mode,attr,necesita:attr-total}}
 function getWeaponAtk(ch,slot){const comp=ch.armasComp?.[slot];const val=parseInt(comp?.valor)||0;const mode=ch.atkMode?.[slot]||"mele";const c=calc();const atkMod=parseInt(ch.atkMods?.[slot])||0;return val-(mode==="mele"?c.bCM:c.bCD)+atkMod}
 
 // ─── RENDER ───
@@ -1067,6 +1097,74 @@ function renderCombate(){
   });
   off.appendChild(atkCount?attacks:h("div",{class:"empty-state",text:"No hay ataques disponibles todavía."}));
   layout.appendChild(off);
+  /* Calculadora de ataque: arma + objetivo + circunstancias; guarda enemigos con su Defensa. */
+  const armasEq=ALL_WEAPON_SLOTS.filter(w=>ch.equipo[w.key]);
+  if(armasEq.length){
+    const cp=h("section",{class:"section-panel combat-panel atkc"});
+    cp.appendChild(h("div",{class:"panel-heading"},[h("div",{},[h("div",{class:"panel-title",text:"Calculadora de ataque"})]),h("span",{html:ico("dado",18),style:{color:"var(--gold)",opacity:".8"}})]));
+    const liveSet=(el,fn)=>{regLive(el,fn);const r=fn();if(typeof r==="object"){el.textContent=r.text;if(r.color)el.style.color=r.color}else el.textContent=String(r)};
+    const CA=()=>gc().calcAtk||{};
+    const slotAct=()=>{const a=CA().arma;return armasEq.some(w=>w.key===a)?a:armasEq[0].key};
+    const setCA=(patch,re)=>{ss(c=>({...c,calcAtk:{...(c.calcAtk||{}),...patch}}));if(re)render()};
+    const setObj=patch=>ss(c=>({...c,calcAtk:{...(c.calcAtk||{}),obj:{...(c.calcAtk?.obj||{}),...patch}}}));
+    const modo=()=>gc().atkMode?.[slotAct()]||"mele";
+    const campo=(l,el,cls)=>{const d=h("div",{class:"atkc-campo"+(cls?" "+cls:"")});d.appendChild(h("div",{class:"field-caption",text:l}));d.appendChild(el);return d};
+    const sgn=n=>(n>0?"+":n<0?"−":"±")+Math.abs(n);
+
+    const r1=h("div",{class:"atkc-grid"});
+    r1.appendChild(campo("Arma",msel(slotAct,v=>setCA({arma:v},true),armasEq.map(w=>({value:w.key,label:ch.equipo[w.key]+" · "+((ch.atkMode?.[w.key]||"mele")==="mele"?"Mele":"Distancia")})))));
+    r1.appendChild(campo("Objetivo",mi(()=>CA().obj?.nombre||"",v=>setObj({nombre:v}),{placeholder:"Nombre del enemigo"})));
+    r1.appendChild(campo("Defensa del objetivo",mi(()=>CA().obj?.defensa??"",v=>setObj({defensa:v}),{type:"number",placeholder:"+0",style:{textAlign:"center"}})));
+    if(modo()==="mele")r1.appendChild(campo("Competencia del enemigo",msel(()=>String(CA().obj?.comp??"0"),v=>setObj({comp:v}),ATKC_COMP)));
+    cp.appendChild(r1);
+
+    cp.appendChild(h("div",{class:"subsection-label",text:"Circunstancias"}));
+    const chips=h("div",{class:"dice-animation-options atkc-chips"});
+    ATKC_CIRC.forEach(([k,l,v,solo])=>{if(solo&&solo!==modo())return;const on=!!CA().circ?.[k];
+      chips.appendChild(h("button",{class:"dice-mode-btn"+(on?" active":""),text:l+" "+sgn(v),attrs:{type:"button","aria-pressed":String(on)},onclick:()=>setCA({circ:{...(CA().circ||{}),[k]:!on}},true)}))});
+    cp.appendChild(chips);
+    const r2=h("div",{class:"atkc-grid"});
+    if(modo()==="distancia")r2.appendChild(campo("Metros fuera de rango",mi(()=>CA().fueraRango??"",v=>setCA({fueraRango:v}),{type:"number",placeholder:"0",style:{textAlign:"center"}})));
+    r2.appendChild(campo("Otros (Técnicas, efectos…)",mi(()=>CA().otro??"",v=>setCA({otro:v}),{placeholder:"±0",style:{textAlign:"center"}})));
+    cp.appendChild(r2);
+
+    const res=h("div",{class:"atkc-res"});
+    const tot=h("div",{class:"atkc-total"}),nec=h("div",{class:"atkc-nec"}),des=h("div",{class:"atkc-des"});
+    const calcAct=()=>{const c=gc();return atkDesglose(c,slotAct(),c.calcAtk?.obj||null)};
+    liveSet(tot,()=>{const r=calcAct();return{text:sgn(r.total),color:r.total<=0?"var(--success)":"var(--danger)"}});
+    liveSet(nec,()=>{const r=calcAct();return r.necesita>=1?"Impactas con "+r.necesita+" o menos en el d100 ("+(r.mode==="mele"?"C.M. ":"C.D. ")+r.attr+")":"Necesitarías menos de 1 en el d100: solo un crítico te salva"});
+    liveSet(des,()=>calcAct().P.map(([l,v])=>l+"  "+sgn(v)).join("\n"));
+    const rollOut=h("div",{class:"atkc-roll"});
+    const tirar=()=>{const r=calcAct(),nat=Math.floor(Math.random()*100)+1,t=nat+r.total,crit=nat<=calc().pCrit,ok=crit||t<=r.attr;
+      rollOut.textContent="d100: "+nat+" "+(r.total<0?"− "+Math.abs(r.total):"+ "+r.total)+" = "+t+(crit?"  ✦ ¡CRÍTICO!":ok?"  · Impacta":"  · Falla");
+      rollOut.style.color=crit?"var(--goldBright)":ok?"var(--success)":"var(--danger)";
+      showDiceRoll({sides:100,results:[nat],modifier:r.total,total:t,label:"Ataque · "+(gc().equipo[slotAct()]||"")+(CA().obj?.nombre?" → "+CA().obj.nombre:""),critical:crit})};
+    const head=h("div",{class:"atkc-head"},[h("div",{},[h("div",{class:"field-caption",text:"Modificador total"}),tot]),h("button",{class:"dice-roll-main atkc-btn",text:"Tirar ataque",attrs:{type:"button"},onclick:tirar})]);
+    res.appendChild(head);res.appendChild(nec);res.appendChild(rollOut);res.appendChild(des);cp.appendChild(res);
+
+    const acc=h("div",{class:"atkc-acc"});
+    acc.appendChild(h("button",{class:"dice-mode-btn",text:"Guardar enemigo",attrs:{type:"button"},onclick:()=>{const o=CA().obj||{};const n=(o.nombre||"").trim()||"Enemigo "+((gc().objetivos||[]).length+1);
+      ss(c=>{const l=(c.objetivos||[]).filter(x=>x.nombre.toLowerCase()!==n.toLowerCase());return{...c,objetivos:[...l,{nombre:n,defensa:parseInt(o.defensa)||0,comp:String(o.comp??"0")}]}});render()}}));
+    acc.appendChild(h("button",{class:"dice-mode-btn",text:"Limpiar circunstancias",attrs:{type:"button"},onclick:()=>setCA({circ:{},fueraRango:"",otro:""},true)}));
+    cp.appendChild(acc);
+
+    const objs=ch.objetivos||[];
+    if(objs.length){
+      cp.appendChild(h("div",{class:"subsection-label",text:"Enemigos guardados · con "+(ch.equipo[slotAct()]||"tu arma")}));
+      const lst=h("div",{class:"atkc-list"});
+      objs.forEach((o,i)=>{const act=(CA().obj?.nombre||"").toLowerCase()===o.nombre.toLowerCase();
+        const row=h("div",{class:"atkc-enemy"+(act?" active":""),attrs:{role:"button",tabindex:"0",title:"Usar como objetivo"}});
+        row.appendChild(h("div",{class:"atkc-enemy-n"},[h("div",{text:o.nombre}),h("div",{class:"atkc-enemy-s",text:"Defensa "+sgn(o.defensa)+(modo()==="mele"?" · "+(ATKC_COMP.find(x=>x.value===String(o.comp))?.label||"Practicada"):"")})]));
+        const v=h("div",{class:"atkc-enemy-v"});liveSet(v,()=>{const r=atkDesglose(gc(),slotAct(),o);return{text:sgn(r.total)+" · ≤"+Math.max(0,r.necesita),color:r.total<=0?"var(--success)":"var(--danger)"}});row.appendChild(v);
+        row.appendChild(h("button",{class:"atkc-x",text:"×",attrs:{type:"button","aria-label":"Quitar "+o.nombre},onclick:e=>{e.stopPropagation();ss(c=>({...c,objetivos:(c.objetivos||[]).filter((_,j)=>j!==i)}));render()}}));
+        const usar=()=>{setCA({obj:{nombre:o.nombre,defensa:String(o.defensa),comp:String(o.comp)}},true)};
+        row.addEventListener("click",usar);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();usar()}});
+        lst.appendChild(row)});
+      cp.appendChild(lst);
+      cp.appendChild(h("button",{class:"dice-mode-btn atkc-borrar",text:"Borrar todos los enemigos",attrs:{type:"button"},onclick:()=>{ss(c=>({...c,objetivos:[]}));render()}}));
+    }
+    layout.appendChild(cp);
+  }
 
   const def=h("section",{class:"section-panel combat-panel"});
   def.appendChild(h("div",{class:"panel-heading"},[

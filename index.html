@@ -1160,7 +1160,7 @@ function renderCombate(){
       objs.forEach((o,i)=>{const act=(CA().obj?.nombre||"").toLowerCase()===o.nombre.toLowerCase();
         const row=h("div",{class:"atkc-enemy"+(act?" active":""),attrs:{role:"button",tabindex:"0",title:"Usar como objetivo"}});
         row.appendChild(h("div",{class:"atkc-enemy-n"},[h("div",{text:o.nombre}),h("div",{class:"atkc-enemy-s",text:"Defensa "+sgn(o.defensa)+(modo()==="mele"?" · "+(ATKC_COMP.find(x=>x.value===String(o.comp))?.label||"Practicada"):"")})]));
-        const v=h("div",{class:"atkc-enemy-v"});liveSet(v,()=>{const r=atkDesglose(gc(),slotAct(),o);const U=atkUmbral(r.attr,r.total,calc().pCrit);return{text:sgn(r.total)+" · ≤"+U.u,color:r.total<=0?"var(--success)":"var(--danger)"}});row.appendChild(v);
+        const v=h("div",{class:"atkc-enemy-v"});liveSet(v,()=>{const r=atkDesglose(gc(),slotAct(),o);return{text:sgn(r.total),color:r.total<=0?"var(--success)":"var(--danger)"}});row.appendChild(v);
         row.appendChild(h("button",{class:"atkc-x",text:"×",attrs:{type:"button","aria-label":"Quitar "+o.nombre},onclick:e=>{e.stopPropagation();ss(c=>({...c,objetivos:(c.objetivos||[]).filter((_,j)=>j!==i)}));render()}}));
         const usar=()=>{setCA({obj:{nombre:o.nombre,defensa:String(o.defensa),comp:String(o.comp)}},true)};
         row.addEventListener("click",usar);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();usar()}});
@@ -1551,7 +1551,7 @@ function dmAIniciativa(ps){
   fuDM(st=>{const t=st.initTracker||{criaturas:[],ronda:1};const cs=[...(t.criaturas||[])];
     ps.forEach(p=>{const{ch,c,def}=dmStats(p);if(!c)return;n++;
       const res=Object.entries(ch.resistencias||{}).filter(([,v])=>String(v).trim()).map(([k,v])=>k+" "+v).join(", ");
-      const d={nombre:ch.nombre||p.jugador||"Jugador",iniBase:c.ini,pvTot:c.pv,paTot:c.paMax,defensa:def,caUd:ch.caUd||"",temple:ch.temple||"",movimiento:ch.velocidad||"",cm:"+"+c.bCM,cd:"+"+c.bCD,resistencias:res,jugadorId:p.id};
+      const d={nombre:ch.nombre||p.jugador||"Jugador",iniBase:c.ini,pvTot:c.pv,paTot:c.paMax,defensa:def,caUd:ch.caUd||"",temple:ch.temple||"",movimiento:ch.velocidad||"",cm:"−"+c.bCM,cd:"−"+c.bCD,resistencias:res,jugadorId:p.id};
       const i=cs.findIndex(x=>x.jugadorId===p.id);
       /* Si ya estaba en el combate se actualizan sus totales; el daño y los PA usados se conservan. */
       if(i>=0){const o=cs[i];cs[i]={...o,...d,iniAct:(parseInt(o.iniAct)||0)+(d.iniBase-(parseInt(o.iniBase)||0)),pvDmg:Math.min(parseInt(o.pvDmg)||0,d.pvTot),paUsd:Math.min(parseInt(o.paUsd)||0,d.paTot)}}
@@ -1624,8 +1624,8 @@ function dmCard(p){
   recCtl.appendChild(h("button",{class:"mini-btn",text:"−",attrs:{"aria-label":"Gastar recurso"},onclick:()=>{const mx=S().c?.rec||0;p.recUsado=Math.min(mx,(parseInt(p.recUsado)||0)+1);saveDM();refreshLive()}}));
   recCtl.appendChild(h("button",{class:"mini-btn",text:"+",attrs:{"aria-label":"Recuperar recurso"},onclick:()=>{p.recUsado=Math.max(0,(parseInt(p.recUsado)||0)-1);saveDM();refreshLive()}}));
   const recT=tile(S().recurso,recF,recCtl);const recL=recT.firstChild;regLive(recL,()=>S().recurso);st.appendChild(recT);
-  st.appendChild(tile("Bonif. CM",()=>"+"+(S().c?.bCM??0)));
-  st.appendChild(tile("Bonif. CD",()=>"+"+(S().c?.bCD??0)));
+  st.appendChild(tile("Bonif. CM",()=>"−"+(S().c?.bCM??0)));
+  st.appendChild(tile("Bonif. CD",()=>"−"+(S().c?.bCD??0)));
   st.appendChild(tile("Crítico",()=>(S().c?.pCrit??0)+"%"));
   card.appendChild(st);
   const armaRow=h("div",{class:"dm-arma-uso"});armaRow.appendChild(h("span",{class:"dm-stat-label",text:"Competencia con el arma en uso"}));
@@ -1729,7 +1729,7 @@ function renderAtaqueDM(){
     const nm=h("button",{class:"atkc-enemy-n atkc-dm-n",attrs:{type:"button",title:"Ver los ataques de "+o.nombre},onclick:()=>{A().atacante=o.key;saveDM();render();window.scrollTo({top:0,behavior:"smooth"})}});
     const t2=h("div",{class:"atkc-enemy-s"});nm.appendChild(h("div",{class:"atkc-dm-nombre",text:o.nombre+" ⇄"}));nm.appendChild(t2);
     const f2=()=>{const x=dmObjetivos(dmAtacante()).find(y=>y.key===o.key)||o;return dmCalcVs(dmAtacante(),x).P.slice(dmAtacante().P.length).map(([l,v])=>l+" "+sgn(v)).join(" · ")};t2.textContent=f2();regLive(t2,f2);
-    const v=h("div",{class:"atkc-enemy-v"});const fv=()=>{const r=dmCalcVs(dmAtacante(),o);return{text:sgn(r.total)+" · ≤"+r.U.u,color:r.U.u>=50?"var(--success)":"var(--danger)"}};const v0=fv();v.textContent=v0.text;v.style.color=v0.color;regLive(v,fv);
+    const v=h("div",{class:"atkc-enemy-v"});const fv=()=>{const r=dmCalcVs(dmAtacante(),o);return{text:sgn(r.total),color:r.total<=0?"var(--success)":"var(--danger)"}};const v0=fv();v.textContent=v0.text;v.style.color=v0.color;regLive(v,fv);
     const out=h("div",{class:"atkc-roll atkc-dm-out"});
     const tirar=()=>{const A2=dmAtacante(),r=dmCalcVs(A2,o),nat=Math.floor(Math.random()*100)+1,R=atkResultado(nat,r.total,A2.attr,A2.crit);
       out.textContent="d100: "+nat+" "+(r.total<0?"− "+Math.abs(r.total):"+ "+r.total)+" = "+(nat+r.total)+"  · "+R.t;out.style.color=R.k==="crit"?"var(--goldBright)":R.k==="ok"?"var(--success)":"var(--danger)";

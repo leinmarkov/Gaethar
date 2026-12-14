@@ -110,7 +110,7 @@ textarea{width:100%;font-size:14px;padding:12px;resize:vertical;line-height:1.6}
 .atkc-enemy-s{font-size:11px;color:var(--textDim)}
 .atkc-enemy-v{font-family:var(--fd);font-size:15px;font-weight:700;white-space:nowrap}
 .atkc-x{background:none;border:none;color:var(--textDim);font-size:18px;cursor:pointer;padding:0 4px}
-.atkc-borrar{margin-top:8px}
+.atkc-dm .atkc-chips{margin-top:4px}.atkc-dm-row{flex-wrap:wrap;cursor:default}.atkc-dm-out{flex-basis:100%;text-align:right}.atkc-dm-out:empty{display:none}.atkc-borrar{margin-top:8px}
 .atk-result{font-size:19px;font-family:var(--fd);font-weight:700;min-width:42px;text-align:center}
 .mod-row{display:flex;align-items:center;gap:7px;margin-bottom:5px;padding:4px 0}.mod-label{font-size:11px;color:var(--textDim);min-width:80px}
 
@@ -865,6 +865,11 @@ function atkDesglose(ch,slot,o){const ca=ch.calcAtk||{},c=calc(),mode=ch.atkMode
   const ot=parseInt(String(ca.otro||"").replace("−","-"))||0;if(ot)P.push(["Otros",ot]);
   const total=P.reduce((s,p)=>s+p[1],0),attr=parseInt(ch.attrsActual?.[mode==="mele"?"CM":"CD"])||0;
   return{P,total,mode,attr,necesita:attr-total}}
+/* Umbral real del d100: 96–100 siempre falla; un crítico (≤ prob. de crítico) siempre impacta. */
+const FALLO_CRIT=96;
+function atkUmbral(attr,total,pc){const n=attr-total,u=Math.max(Math.min(n,FALLO_CRIT-1),pc||0);
+  return{u,n,texto:u<1?"No puedes impactar":n>=FALLO_CRIT-1?"Impactas con "+u+" o menos: solo te detiene un fallo crítico (96–100)":n<1?"Solo impactas con crítico ("+u+" o menos)":"Impactas con "+u+" o menos en el d100"}}
+function atkResultado(nat,total,attr,pc){if(nat>=FALLO_CRIT)return{k:"fallo",t:"✕ Fallo crítico"};if(pc&&nat<=pc)return{k:"crit",t:"✦ ¡CRÍTICO!"};return nat+total<=attr?{k:"ok",t:"Impacta"}:{k:"no",t:"Falla"}}
 function getWeaponAtk(ch,slot){const comp=ch.armasComp?.[slot];const val=parseInt(comp?.valor)||0;const mode=ch.atkMode?.[slot]||"mele";const c=calc();const atkMod=parseInt(ch.atkMods?.[slot])||0;return val-(mode==="mele"?c.bCM:c.bCD)+atkMod}
 
 // ─── RENDER ───
@@ -1091,7 +1096,7 @@ function renderCombate(){
     const resEl=h("span",{class:"atk-result"});regLive(resEl,()=>{const r=getWeaponAtk(gc(),ws.key);return{text:(r>=0?"+":"")+r,color:r<=0?"var(--success)":"var(--danger)"}});const r0=getWeaponAtk(ch,ws.key);resEl.textContent=(r0>=0?"+":"")+r0;resEl.style.color=r0<=0?"var(--success)":"var(--danger)";
     const rollOut=h("span",{style:{fontSize:"12px",fontFamily:"var(--fd)",flexBasis:"100%",textAlign:"right",minHeight:"0"}});
     const rollWrap=h("span",{class:"roll-tap",attrs:{role:"button",tabindex:"0","aria-label":"Tirar 1d100 para "+nombre,title:"Tirar 1d100"}});rollWrap.appendChild(resEl);rollWrap.appendChild(h("span",{html:ico("dado",14),style:{color:"var(--gold)",opacity:".7",display:"inline-flex"}}));
-    const doRoll=()=>{const nat=Math.floor(Math.random()*100)+1,mod=getWeaponAtk(gc(),ws.key),tot=nat+mod,crit=nat<=calc().pCrit;rollOut.textContent="d100: "+nat+(mod!==0?(mod>0?" + "+mod:" − "+Math.abs(mod))+" = "+tot:"")+(crit?"  ✦ ¡CRÍTICO!":"");rollOut.style.color=crit?"var(--goldBright)":"var(--textBright)";rollOut.style.textShadow=crit?"0 0 9px rgba(240,217,138,.65)":"none";showDiceRoll({sides:100,results:[nat],modifier:mod,total:tot,label:"Ataque · "+nombre,critical:crit})};
+    const doRoll=()=>{const nat=Math.floor(Math.random()*100)+1,mod=getWeaponAtk(gc(),ws.key),tot=nat+mod,crit=nat<=calc().pCrit,fc=nat>=FALLO_CRIT;rollOut.textContent="d100: "+nat+(mod!==0?(mod>0?" + "+mod:" − "+Math.abs(mod))+" = "+tot:"")+(crit?"  ✦ ¡CRÍTICO!":fc?"  ✕ Fallo crítico":"");if(fc){rollOut.style.color="var(--danger)";rollOut.style.textShadow="none"}rollOut.style.color=crit?"var(--goldBright)":"var(--textBright)";rollOut.style.textShadow=crit?"0 0 9px rgba(240,217,138,.65)":"none";showDiceRoll({sides:100,results:[nat],modifier:mod,total:tot,label:"Ataque · "+nombre,critical:crit})};
     rollWrap.addEventListener("click",doRoll);rollWrap.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();doRoll()}});
     row.appendChild(rollWrap);row.appendChild(rollOut);attacks.appendChild(row);
   });
@@ -1132,12 +1137,12 @@ function renderCombate(){
     const tot=h("div",{class:"atkc-total"}),nec=h("div",{class:"atkc-nec"}),des=h("div",{class:"atkc-des"});
     const calcAct=()=>{const c=gc();return atkDesglose(c,slotAct(),c.calcAtk?.obj||null)};
     liveSet(tot,()=>{const r=calcAct();return{text:sgn(r.total),color:r.total<=0?"var(--success)":"var(--danger)"}});
-    liveSet(nec,()=>{const r=calcAct();return r.necesita>=1?"Impactas con "+r.necesita+" o menos en el d100 ("+(r.mode==="mele"?"C.M. ":"C.D. ")+r.attr+")":"Necesitarías menos de 1 en el d100: solo un crítico te salva"});
+    liveSet(nec,()=>{const r=calcAct();return atkUmbral(r.attr,r.total,calc().pCrit).texto+" ("+(r.mode==="mele"?"C.M. ":"C.D. ")+r.attr+")"});
     liveSet(des,()=>calcAct().P.map(([l,v])=>l+"  "+sgn(v)).join("\n"));
     const rollOut=h("div",{class:"atkc-roll"});
-    const tirar=()=>{const r=calcAct(),nat=Math.floor(Math.random()*100)+1,t=nat+r.total,crit=nat<=calc().pCrit,ok=crit||t<=r.attr;
-      rollOut.textContent="d100: "+nat+" "+(r.total<0?"− "+Math.abs(r.total):"+ "+r.total)+" = "+t+(crit?"  ✦ ¡CRÍTICO!":ok?"  · Impacta":"  · Falla");
-      rollOut.style.color=crit?"var(--goldBright)":ok?"var(--success)":"var(--danger)";
+    const tirar=()=>{const r=calcAct(),nat=Math.floor(Math.random()*100)+1,t=nat+r.total,R=atkResultado(nat,r.total,r.attr,calc().pCrit),crit=R.k==="crit";
+      rollOut.textContent="d100: "+nat+" "+(r.total<0?"− "+Math.abs(r.total):"+ "+r.total)+" = "+t+"  · "+R.t;
+      rollOut.style.color=crit?"var(--goldBright)":R.k==="ok"?"var(--success)":"var(--danger)";
       showDiceRoll({sides:100,results:[nat],modifier:r.total,total:t,label:"Ataque · "+(gc().equipo[slotAct()]||"")+(CA().obj?.nombre?" → "+CA().obj.nombre:""),critical:crit})};
     const head=h("div",{class:"atkc-head"},[h("div",{},[h("div",{class:"field-caption",text:"Modificador total"}),tot]),h("button",{class:"dice-roll-main atkc-btn",text:"Tirar ataque",attrs:{type:"button"},onclick:tirar})]);
     res.appendChild(head);res.appendChild(nec);res.appendChild(rollOut);res.appendChild(des);cp.appendChild(res);
@@ -1155,7 +1160,7 @@ function renderCombate(){
       objs.forEach((o,i)=>{const act=(CA().obj?.nombre||"").toLowerCase()===o.nombre.toLowerCase();
         const row=h("div",{class:"atkc-enemy"+(act?" active":""),attrs:{role:"button",tabindex:"0",title:"Usar como objetivo"}});
         row.appendChild(h("div",{class:"atkc-enemy-n"},[h("div",{text:o.nombre}),h("div",{class:"atkc-enemy-s",text:"Defensa "+sgn(o.defensa)+(modo()==="mele"?" · "+(ATKC_COMP.find(x=>x.value===String(o.comp))?.label||"Practicada"):"")})]));
-        const v=h("div",{class:"atkc-enemy-v"});liveSet(v,()=>{const r=atkDesglose(gc(),slotAct(),o);return{text:sgn(r.total)+" · ≤"+Math.max(0,r.necesita),color:r.total<=0?"var(--success)":"var(--danger)"}});row.appendChild(v);
+        const v=h("div",{class:"atkc-enemy-v"});liveSet(v,()=>{const r=atkDesglose(gc(),slotAct(),o);const U=atkUmbral(r.attr,r.total,calc().pCrit);return{text:sgn(r.total)+" · ≤"+U.u,color:r.total<=0?"var(--success)":"var(--danger)"}});row.appendChild(v);
         row.appendChild(h("button",{class:"atkc-x",text:"×",attrs:{type:"button","aria-label":"Quitar "+o.nombre},onclick:e=>{e.stopPropagation();ss(c=>({...c,objetivos:(c.objetivos||[]).filter((_,j)=>j!==i)}));render()}}));
         const usar=()=>{setCA({obj:{nombre:o.nombre,defensa:String(o.defensa),comp:String(o.comp)}},true)};
         row.addEventListener("click",usar);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();usar()}});
@@ -1571,8 +1576,8 @@ const fechaCorta=iso=>{try{return new Date(iso).toLocaleDateString("es-MX",{day:
 function renderDM(){
   const f=document.createDocumentFragment();
   const seg=h("div",{class:"dm-seg",attrs:{role:"tablist","aria-label":"Mesa del DM"}});
-  [["jugadores","Jugadores"],["iniciativa","Iniciativa"]].forEach(([k,l])=>seg.appendChild(h("button",{class:"dm-seg-btn"+(dm.vista===k?" active":""),text:l,attrs:{role:"tab","aria-selected":dm.vista===k?"true":"false"},onclick:()=>{dm.vista=k;dmAviso="";saveDM();render()}})));
-  f.appendChild(seg);f.appendChild(dm.vista==="iniciativa"?renderIniciativa():renderJugadores());return f;
+  [["jugadores","Jugadores"],["iniciativa","Iniciativa"],["ataque","Ataque"]].forEach(([k,l])=>seg.appendChild(h("button",{class:"dm-seg-btn"+(dm.vista===k?" active":""),text:l,attrs:{role:"tab","aria-selected":dm.vista===k?"true":"false"},onclick:()=>{dm.vista=k;dmAviso="";saveDM();render()}})));
+  f.appendChild(seg);f.appendChild(dm.vista==="iniciativa"?renderIniciativa():dm.vista==="ataque"?renderAtaqueDM():renderJugadores());return f;
 }
 function renderJugadores(){
   const f=document.createDocumentFragment();f.appendChild(SH("Jugadores"));
@@ -1659,6 +1664,52 @@ function dmEditor(p){
   return ed;
 }
 
+/* Ataque rápido del DM: una criatura contra cada jugador de la mesa, con la Defensa tomada de su hoja. */
+function renderAtaqueDM(){
+  const f=document.createDocumentFragment();f.appendChild(SH("Ataque rápido"));
+  const A=()=>dm.ataque||(dm.ataque={modo:"mele",attr:"",agi:"",comp:"0",otro:"",crit:"",circ:{}});A();
+  const set=(k,v,re)=>{A()[k]=v;saveDM();if(re)render();else refreshLive()};
+  const campo=(l,el)=>{const d=h("div",{class:"atkc-campo"});d.appendChild(h("div",{class:"field-caption",text:l}));d.appendChild(el);return d};
+  const num=(k,ph)=>mi(()=>A()[k]??"",v=>set(k,v),{placeholder:ph,style:{textAlign:"center"}});
+  const sgn=n=>(n>0?"+":n<0?"−":"±")+Math.abs(n);
+  const box=h("section",{class:"dm-card atkc-dm"});
+  const g=h("div",{class:"atkc-grid"});
+  g.appendChild(campo("Ataque",msel(()=>A().modo,v=>set("modo",v,true),[{value:"mele",label:"Mele"},{value:"distancia",label:"Distancia"}])));
+  g.appendChild(campo(A().modo==="mele"?"C.M. de la criatura":"C.D. de la criatura",num("attr","50")));
+  g.appendChild(campo("AGI de la criatura",num("agi","0")));
+  g.appendChild(campo("Competencia con su arma",msel(()=>String(A().comp??"0"),v=>set("comp",v),ATKC_COMP)));
+  g.appendChild(campo("Otros ±",num("otro","±0")));
+  g.appendChild(campo("Crítico % (opcional)",num("crit","—")));
+  box.appendChild(g);
+  const chips=h("div",{class:"dice-animation-options atkc-chips"});
+  ATKC_CIRC.forEach(([k,l,v,solo])=>{if(solo&&solo!==A().modo)return;const on=!!A().circ?.[k];chips.appendChild(h("button",{class:"dice-mode-btn"+(on?" active":""),text:l+" "+sgn(v),attrs:{type:"button","aria-pressed":String(on)},onclick:()=>{A().circ={...(A().circ||{}),[k]:!on};saveDM();render()}}))});
+  box.appendChild(chips);
+  box.appendChild(h("button",{class:"dice-mode-btn",text:"Limpiar",attrs:{type:"button"},onclick:()=>{dm.ataque={modo:A().modo,attr:"",agi:"",comp:"0",otro:"",crit:"",circ:{}};saveDM();render()}}));
+  f.appendChild(box);
+  if(!dm.jugadores.length){f.appendChild(h("div",{class:"dm-empty",text:"Agrega jugadores en la pestaña Jugadores para ver contra quién es más fácil pegar."}));return f}
+  f.appendChild(SH("Contra cada jugador"));
+  const calcJ=p=>{const a=A(),{ch,def}=dmStats(p),mele=a.modo==="mele",agi=parseInt(a.agi)||0,P=[];
+    const cmp=parseInt(a.comp)||0;P.push(["Competencia",cmp]);if(agi)P.push([mele?"AGI/10":"AGI/5",-rd(agi/(mele?10:5))]);
+    P.push(["Defensa",def]);if(mele){const pc=parseInt(ch.armasComp?.manoDerecha?.valor);const jc=Number.isFinite(pc)?pc:0;if(jc)P.push(["Competencia del jugador",-jc])}
+    ATKC_CIRC.forEach(([k,l,v,solo])=>{if(a.circ?.[k]&&(!solo||solo===a.modo))P.push([l,v])});
+    const ot=parseInt(String(a.otro||"").replace("−","-"))||0;if(ot)P.push(["Otros",ot]);
+    const total=P.reduce((s,x)=>s+x[1],0),attr=parseInt(a.attr)||0;return{P,total,attr,U:atkUmbral(attr,total,parseInt(a.crit)||0),nombre:ch.nombre||p.jugador||"Jugador"}};
+  const lst=h("div",{class:"atkc-list"});
+  dm.jugadores.forEach(p=>{
+    const row=h("div",{class:"atkc-enemy atkc-dm-row"});
+    const nm=h("div",{class:"atkc-enemy-n"}),t1=h("div"),t2=h("div",{class:"atkc-enemy-s"});nm.appendChild(t1);nm.appendChild(t2);
+    const ft1=()=>calcJ(p).nombre,ft2=()=>calcJ(p).P.map(([l,v])=>l+" "+sgn(v)).join(" · ");
+    t1.textContent=ft1();t2.textContent=ft2();regLive(t1,ft1);regLive(t2,ft2);
+    const v=h("div",{class:"atkc-enemy-v"});const fv=()=>{const r=calcJ(p);return{text:sgn(r.total)+" · ≤"+r.U.u,color:r.U.u>=50?"var(--success)":"var(--danger)"}};const v0=fv();v.textContent=v0.text;v.style.color=v0.color;regLive(v,fv);
+    const out=h("div",{class:"atkc-roll atkc-dm-out"});
+    const tirar=()=>{const r=calcJ(p),nat=Math.floor(Math.random()*100)+1,R=atkResultado(nat,r.total,r.attr,parseInt(A().crit)||0);
+      out.textContent="d100: "+nat+" "+(r.total<0?"− "+Math.abs(r.total):"+ "+r.total)+" = "+(nat+r.total)+"  · "+R.t;out.style.color=R.k==="crit"?"var(--goldBright)":R.k==="ok"?"var(--success)":"var(--danger)";
+      showDiceRoll({sides:100,results:[nat],modifier:r.total,total:nat+r.total,label:"Ataque → "+r.nombre,critical:R.k==="crit"})};
+    row.appendChild(nm);row.appendChild(v);row.appendChild(h("button",{class:"btn-ghost",html:ico("dado",16),attrs:{type:"button",title:"Tirar ataque","aria-label":"Tirar ataque contra "+ft1()},onclick:tirar}));row.appendChild(out);
+    lst.appendChild(row)});
+  f.appendChild(lst);
+  return f;
+}
 function renderIniciativa(){
   const ch={initTracker:dm.initTracker},tk=ch.initTracker||{criaturas:[],ronda:1},cris=[...(tk.criaturas||[])].sort((a,b)=>(b.iniAct||0)-(a.iniAct||0));
   const f=document.createDocumentFragment();
